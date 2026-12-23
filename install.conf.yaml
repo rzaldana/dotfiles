@@ -24,3 +24,4 @@
     ~/.config/ranger/rc.conf: rc.conf
     ~/.vim/autoload/plug.vim: ./submodules/vim-plug/plug.vim
     ~/.vim/coc-settings.json:
+    ~/.config/kitty/kitty.conf:

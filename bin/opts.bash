@@ -13,7 +13,10 @@ function __opts::init_spec_if_not_set() {
         | jq '.opts={}' \
         | jq '.description=""' \
         | jq '.name=""' \
-        | jq '.required_args=[]'
+        | jq '.required_args=[]' \
+        | jq '.maintainer_name="Raul Zaldana"' \
+        | jq '.maintainer_email="rzaldana.dev@gmail.com"' \
+        | jq '.github_url="https://github.com/rzaldana"'
     )"
   fi
 }
@@ -50,6 +53,60 @@ function opts::add_description() {
   description="$1"
   __opts::init_spec_if_not_set
   __OPTS_SPEC="$(jq --arg description "$description" '.description=$description' <<<"$__OPTS_SPEC")"
+}
+
+################################################################################
+# Sets the maintainer name shown in the generated help message footer.
+# Defaults to "Raul Zaldana" if never called. Initializes the spec if it has
+# not been initialized yet.
+# Arguments:
+#   name - the maintainer's name
+# Outputs:
+#   None
+# Returns:
+#   0 on success
+################################################################################
+function opts::add_maintainer_name() {
+  local maintainer_name
+  maintainer_name="$1"
+  __opts::init_spec_if_not_set
+  __OPTS_SPEC="$(jq --arg maintainer_name "$maintainer_name" '.maintainer_name=$maintainer_name' <<<"$__OPTS_SPEC")"
+}
+
+################################################################################
+# Sets the maintainer email shown in the generated help message footer.
+# Defaults to "rzaldana.dev@gmail.com" if never called. Initializes the spec if
+# it has not been initialized yet.
+# Arguments:
+#   email - the maintainer's email address
+# Outputs:
+#   None
+# Returns:
+#   0 on success
+################################################################################
+function opts::add_maintainer_email() {
+  local maintainer_email
+  maintainer_email="$1"
+  __opts::init_spec_if_not_set
+  __OPTS_SPEC="$(jq --arg maintainer_email "$maintainer_email" '.maintainer_email=$maintainer_email' <<<"$__OPTS_SPEC")"
+}
+
+################################################################################
+# Sets the GitHub URL shown in the generated help message footer. Defaults to
+# "https://github.com/rzaldana" if never called. Initializes the spec if it has
+# not been initialized yet.
+# Arguments:
+#   url - the GitHub URL
+# Outputs:
+#   None
+# Returns:
+#   0 on success
+################################################################################
+function opts::add_github_url() {
+  local github_url
+  github_url="$1"
+  __opts::init_spec_if_not_set
+  __OPTS_SPEC="$(jq --arg github_url "$github_url" '.github_url=$github_url' <<<"$__OPTS_SPEC")"
 }
 
 ################################################################################
@@ -263,6 +320,17 @@ function opts::parse() {
   done
   help_message+=("")
   help_message+=("Use \"$command_name -h\" to show this help message")
+
+  # Maintainer footer (style D: aligned labels).
+  local maintainer_name
+  maintainer_name="$(jq --raw-output --monochrome-output '.maintainer_name' <<<"$spec")"
+  local maintainer_email
+  maintainer_email="$(jq --raw-output --monochrome-output '.maintainer_email' <<<"$spec")"
+  local github_url
+  github_url="$(jq --raw-output --monochrome-output '.github_url' <<<"$spec")"
+  help_message+=("")
+  help_message+=("$(printf "%-12s%s <%s>" "Maintainer:" "$maintainer_name" "$maintainer_email")")
+  help_message+=("$(printf "%-12s%s" "GitHub:" "$github_url")")
 
   #shellcheck disable=SC2317
   function usage() {

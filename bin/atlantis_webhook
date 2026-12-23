@@ -27,6 +27,7 @@ opts::add_name "$(std::script_name)"
 opts::add_description "Creates an atlantis webhook in the Bitbucket project with the given slug"
 opts::add_opt_with_arg "l" "LOG_LEVEL" "__LOG_LEVEL" "log level (valid values: off, fatal, error, warn, info, debug"
 opts::add_required_arg "REPO_SLUG" "REPO_SLUG"
+opts::add_maintainer_email "rzaldana@ci.com"
 opts::parse "$@"
 
 if [[ -v __LOG_LEVEL ]]; then

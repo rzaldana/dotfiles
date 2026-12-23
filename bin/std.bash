@@ -2,6 +2,15 @@
 #
 # standard library of common bash functions 
 
+# Require bash 5+. This block is intentionally POSIX sh compliant so it runs
+# correctly even under a non-bash or old shell (every other line in this file
+# assumes modern bash). ${BASH_VERSINFO:-0} yields bash's major version, or 0
+# when BASH_VERSINFO is unset (i.e. not bash).
+if [ "${BASH_VERSINFO:-0}" -lt 5 ]; then
+  echo "$(basename "$0"): std.bash: error: this library requires bash 5 or newer" >&2
+  exit 1
+fi
+
 # The library assumes these options are set
 # Unsetting them will lead to unexpected behaviour
 set -euo pipefail
@@ -143,6 +152,10 @@ function std::enable_error_trace() {
   trap 'std::_on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
 }
 
+# Whether std::color_print emits color codes. On by default; toggle with
+# std::color_disable / std::color_enable.
+declare -g __STD_COLOR_ENABLED=1
+
 # Color escape codes keyed by color name. "BLANK" resets to the default
 # terminal color; "PURPLE" is an alias of "MAGENTA". Guarded so re-sourcing
 # this library does not re-declare the read-only variable (which would error).
@@ -157,6 +170,7 @@ if ! declare -p __STD_COLORS >/dev/null 2>&1; then
     [PURPLE]='\e[0;35m'
     [CYAN]='\e[0;36m'
     [WHITE]='\e[0;37m'
+    [BOLD]='\e[1m'
     [BLANK]='\e[0m'
   )
 fi
@@ -166,9 +180,9 @@ fi
 # into subsequent output. The text is printed with %s so escape sequences in
 # the text itself are not interpreted. No trailing newline is added.
 #
-# Color codes are only emitted when stdout is connected to a terminal (TTY).
-# When stdout is piped or redirected to a file (non-interactive), the text is
-# printed plainly with no color codes.
+# Color codes are emitted unless color has been turned off with
+# std::color_disable. It is up to the caller to disable color when appropriate
+# (e.g. when output is not a terminal).
 # Arguments:
 #   color name (one of the keys of __STD_COLORS, e.g. "red", "green");
 #     matched case-insensitively, so "RED" and "rEd" also work
@@ -197,9 +211,8 @@ function std::color_print() {
   local color_code
   color_code="${__STD_COLORS[$color_name_upper]}"
 
-  # Only colorize when stdout is a terminal; otherwise print plainly so that
-  # redirected/piped output is not polluted with escape codes.
-  if [[ -t 1 ]]; then
+  # Emit color codes unless color has been disabled.
+  if (( __STD_COLOR_ENABLED == 1 )); then
     printf "%b%s%b" "$color_code" "$text" "${__STD_COLORS[BLANK]}"
   else
     printf "%s" "$text"
@@ -207,11 +220,39 @@ function std::color_print() {
 }
 
 ################################################################################
+# Disables color output. After calling this, std::color_print (and the
+# std::color_* wrappers) print plain text with no color codes.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 on success
+################################################################################
+function std::color_disable() {
+  __STD_COLOR_ENABLED=0
+}
+
+################################################################################
+# (Re-)enables color output. Color is enabled by default; use this to turn it
+# back on after std::color_disable.
+# Arguments:
+#   None
+# Outputs:
+#   None
+# Returns:
+#   0 on success
+################################################################################
+function std::color_enable() {
+  __STD_COLOR_ENABLED=1
+}
+
+################################################################################
 # Prints the given text in black, then resets the color.
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -224,7 +265,7 @@ function std::color_black() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -237,7 +278,7 @@ function std::color_red() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -250,7 +291,7 @@ function std::color_green() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -263,7 +304,7 @@ function std::color_yellow() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -276,7 +317,7 @@ function std::color_blue() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -289,7 +330,7 @@ function std::color_magenta() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -302,7 +343,7 @@ function std::color_purple() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
@@ -315,10 +356,23 @@ function std::color_cyan() {
 # Arguments:
 #   text to print
 # Outputs:
-#   the text on stdout (colorized only when stdout is a terminal), no newline
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
 # Returns:
 #   0 on success
 ################################################################################
 function std::color_white() {
   std::color_print "WHITE" "$1"
+}
+
+################################################################################
+# Prints the given text in bold (a text attribute, not a color), then resets.
+# Arguments:
+#   text to print
+# Outputs:
+#   the text on stdout (plain if color is disabled via std::color_disable), no newline
+# Returns:
+#   0 on success
+################################################################################
+function std::color_bold() {
+  std::color_print "BOLD" "$1"
 }

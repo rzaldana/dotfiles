@@ -1,3 +1,7 @@
+
+# Added by Kiro CLI
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$HOME/.local/bin" ;; esac
+
 ################################################################################
 # Global Environment Variables 
 ################################################################################
@@ -20,8 +24,13 @@ fi
 
 # Run additional bashrc scipts
 # Only execute additional .bashrc scripts if they are secure, e.g. owned by the
-# user that is starting bash and not writable by others
-if [ -d "${HOME}/.bashrc.d" ]; then
+# user that is starting bash and not writable by others.
+#
+# The second condition skips the whole block when .bashrc.d exists but is
+# empty: 'find ... -maxdepth 0 -empty' prints the directory path ONLY when the
+# directory is empty (and nothing when it has contents), so '[ -z ... ]' (true
+# when the output is empty) is true precisely when the directory is NOT empty.
+if [ -d "${HOME}/.bashrc.d" ] && [ -z "$(find "${HOME}/.bashrc.d" -maxdepth 0 -empty)" ]; then
   mapfile -t scripts <<< "$(find "${HOME}/.bashrc.d/" -type f -o -type l -perm -g-xw,o-xw -user "${USER}")"
   for script in "${scripts[@]}"; do
       # shellcheck disable=1090,1091
@@ -79,3 +88,5 @@ export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
 ################################################################################
 # Load direnv
 eval "$(direnv hook bash)"
+
+
